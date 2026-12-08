@@ -94,7 +94,7 @@ void HideOrphanSystemTooltips(HWND owner) {
 			if (!GetClassNameW(hwnd, className, 64)) {
 				return TRUE;
 			}
-			if (wcscmp(className, L"MicrosoftWindowsTooltip") != 0) {
+			if (lstrcmpW(className, L"MicrosoftWindowsTooltip") != 0) {
 				return TRUE;
 			}
 			if (ownerRect) {
