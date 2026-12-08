@@ -49,30 +49,45 @@ jobs:
             cleanup.log
           if-no-files-found: ignore
 
-  msvc-harness:
-    name: MSVC harness (windows-latest)
+  patch-build:
+    name: Patch Telegram source (compile + run)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Fetch upstream Telegram source
+        shell: pwsh
+        run: |
+          $url = 'https://raw.githubusercontent.com/telegramdesktop/tdesktop/86262333a457f62709726ee4ab9c48fa58824da4/Telegram/SourceFiles/platform/win/main_window_win.cpp'
+          Invoke-WebRequest -Uri $url -OutFile harness\mw_win_upstream.cpp
+          (Get-Item harness\mw_win_upstream.cpp).Length
+
+      - name: Apply the patch
+        shell: pwsh
+        run: |
+          python probe\patch_tdesktop_win.py harness\mw_win_upstream.cpp harness\mw_win_patched.cpp
+          python probe\extract_helper.py harness\mw_win_patched.cpp harness\tooltip_cleanup_from_patch.cpp
 
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
 
-      - name: Compile and run the exact helper body
+      - name: Compile and run the helper taken from the patched source
         shell: pwsh
         run: |
-          cl /nologo /W4 /EHsc /std:c++17 harness\tooltip_cleanup_harness.cpp /Fe:harness\tooltip_cleanup_harness.exe /link user32.lib | Out-Host
-          if ($LASTEXITCODE -ne 0) { throw "harness compile failed" }
-          & harness\tooltip_cleanup_harness.exe | Tee-Object -FilePath harness.log
+          cl /nologo /W4 /EHsc /std:c++17 harness\tooltip_cleanup_from_patch.cpp /Fe:harness\tooltip_cleanup_from_patch.exe /link user32.lib | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw "compile failed" }
+          & harness\tooltip_cleanup_from_patch.exe | Tee-Object -FilePath patch-harness.log
           if ($LASTEXITCODE -ne 0) { throw "harness run failed" }
 
       - name: Upload logs
         uses: actions/upload-artifact@v4
         with:
-          name: tooltip-harness
-          path: harness.log
+          name: tooltip-patch-build
+          path: |
+            patch-harness.log
+            harness/mw_win_patched.cpp
           if-no-files-found: ignore
 
   qt-compile:
