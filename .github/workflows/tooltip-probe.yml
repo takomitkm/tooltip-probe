@@ -97,6 +97,9 @@ jobs:
       - name: Compile the exact Qt helper snippet
         shell: pwsh
         run: |
-          cl /nologo /W4 /EHsc /std:c++17 /I"$env:QT_INSTALL_HEADERS" harness\qt_helper_snippet.cpp /Fe:harness\qt_helper_snippet.exe /link user32.lib Qt6Core.lib /LIBPATH:"$env:QT_INSTALL_LIBS" | Out-Host
+          $qtRoot = $env:QT_ROOT_DIR
+          if (-not $qtRoot) { throw "QT_ROOT_DIR is not set" }
+          Write-Output "QT_ROOT_DIR=$qtRoot"
+          cl /nologo /W4 /EHsc /std:c++17 /I"$qtRoot\include" /I"$qtRoot\include\QtCore" harness\qt_helper_snippet.cpp /Fe:harness\qt_helper_snippet.exe /link /LIBPATH:"$qtRoot\lib" user32.lib Qt6Core.lib | Out-Host
           if ($LASTEXITCODE -ne 0) { throw "Qt helper compile failed" }
           Write-Output "QT_HELPER_COMPILE_OK"
