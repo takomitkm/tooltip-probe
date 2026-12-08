@@ -1,0 +1,4 @@
+PROBE window=0x9a08f8 thread=31520 focused=True
+PROBE close_button_point=(762, 130)
+RESULT no_system_tooltip_on_hover
+ALL_TOOLTIP_WINDOWS []
