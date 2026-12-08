@@ -13,13 +13,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # windows-latest is Windows Server (no Win11 caption tooltips);
-        # windows-11-arm is a real Windows 11 client.
+        # windows-latest is Windows Server; windows-11-arm is a real
+        # Windows 11 client, where caption tooltip behaviour can be observed.
         os: [windows-latest, windows-11-arm]
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cleanup-logic test (deterministic)
+      - name: Python cleanup-logic test (deterministic)
         shell: pwsh
         run: |
           python probe/test_cleanup_logic.py 2>&1 | Tee-Object -FilePath cleanup.log
@@ -35,7 +35,9 @@ jobs:
       - name: Summary
         shell: pwsh
         run: |
-          "### probe output" >> $env:GITHUB_STEP_SUMMARY
+          "### cleanup logic" >> $env:GITHUB_STEP_SUMMARY
+          Get-Content cleanup.log -ErrorAction SilentlyContinue | Out-String | Add-Content $env:GITHUB_STEP_SUMMARY
+          "### caption probe" >> $env:GITHUB_STEP_SUMMARY
           Get-Content probe.log -ErrorAction SilentlyContinue | Out-String | Add-Content $env:GITHUB_STEP_SUMMARY
 
       - name: Upload logs
@@ -45,4 +47,30 @@ jobs:
           path: |
             probe.log
             cleanup.log
+          if-no-files-found: ignore
+
+  msvc-harness:
+    name: MSVC harness (windows-latest)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Compile and run the exact helper body
+        shell: pwsh
+        run: |
+          cl /nologo /W4 /EHsc /std:c++17 harness\tooltip_cleanup_harness.cpp /Fe:harness\tooltip_cleanup_harness.exe | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw "harness compile failed" }
+          & harness\tooltip_cleanup_harness.exe | Tee-Object -FilePath harness.log
+          if ($LASTEXITCODE -ne 0) { throw "harness run failed" }
+
+      - name: Upload logs
+        uses: actions/upload-artifact@v4
+        with:
+          name: tooltip-harness
+          path: harness.log
           if-no-files-found: ignore
