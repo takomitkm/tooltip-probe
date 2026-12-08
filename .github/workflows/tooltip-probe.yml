@@ -100,6 +100,6 @@ jobs:
           $qtRoot = $env:QT_ROOT_DIR
           if (-not $qtRoot) { throw "QT_ROOT_DIR is not set" }
           Write-Output "QT_ROOT_DIR=$qtRoot"
-          cl /nologo /W4 /EHsc /std:c++17 /I"$qtRoot\include" /I"$qtRoot\include\QtCore" harness\qt_helper_snippet.cpp /Fe:harness\qt_helper_snippet.exe /link /LIBPATH:"$qtRoot\lib" user32.lib Qt6Core.lib | Out-Host
+          cl /nologo /W4 /EHsc /std:c++17 /Zc:__cplusplus /permissive- /I"$qtRoot\include" /I"$qtRoot\include\QtCore" harness\qt_helper_snippet.cpp /Fe:harness\qt_helper_snippet.exe /link /LIBPATH:"$qtRoot\lib" user32.lib Qt6Core.lib | Out-Host
           if ($LASTEXITCODE -ne 0) { throw "Qt helper compile failed" }
           Write-Output "QT_HELPER_COMPILE_OK"
