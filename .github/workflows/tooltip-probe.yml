@@ -13,8 +13,6 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # windows-latest is Windows Server; windows-11-arm is a real
-        # Windows 11 client, where caption tooltip behaviour can be observed.
         os: [windows-latest, windows-11-arm]
     steps:
       - uses: actions/checkout@v4
@@ -47,6 +45,55 @@ jobs:
           path: |
             probe.log
             cleanup.log
+          if-no-files-found: ignore
+
+  qt-caption-tooltip:
+    name: Qt caption tooltip (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build the Qt app with a native caption
+        shell: pwsh
+        run: |
+          $qtRoot = $env:QT_ROOT_DIR
+          cl /nologo /EHsc /std:c++17 /Zc:__cplusplus /permissive- `
+            /I"$qtRoot\include" /I"$qtRoot\include\QtCore" /I"$qtRoot\include\QtGui" /I"$qtRoot\include\QtWidgets" `
+            harness\qt_caption_app.cpp /Fe:harness\qt_caption_app.exe `
+            /link /LIBPATH:"$qtRoot\lib" Qt6Core.lib Qt6Gui.lib Qt6Widgets.lib user32.lib | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw "Qt app compile failed" }
+
+      - name: Hover the Qt caption close button
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $env:PATH = "$env:QT_ROOT_DIR\bin;$env:PATH"
+          $env:QT_QPA_PLATFORM_PLUGIN_PATH = "$env:QT_ROOT_DIR\plugins\platforms"
+          python probe\qt_caption_probe.py TkmQtCaptionProbe harness\qt_caption_app.exe 2>&1 | Tee-Object -FilePath qt-caption.log
+          exit 0
+
+      - name: Upload logs
+        uses: actions/upload-artifact@v4
+        with:
+          name: qt-caption-${{ matrix.os }}
+          path: qt-caption.log
           if-no-files-found: ignore
 
   patch-build:
